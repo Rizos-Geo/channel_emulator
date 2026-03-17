@@ -22,7 +22,7 @@ Adding
 We calculate the channle parameteres inside the ntn_physics module, and then we use these parameters in the channel emulator to set the parametes according to the yaml files.
 to run use the followiung commads:
 ```
-./geo_ntn_channel_emulator --gnb-yaml ../../geo_ntn.yml --ue-ini ../../ue_zmq_geo.conf --noise-amp 0.005
+./geo_ntn_channel_emulator --gnb-yaml ../../geo_ntn.yml --ue-ini ../../ue_zmq_geo.conf --noise-amp 1.98865e-06
 ```
 # 17/3
 ## Adding path loss to the channel emulator
@@ -30,6 +30,31 @@ Added the path loss calculation to the channel emulator taking into consideratio
 The channel emulator now workd with path loss and delay and some noise, with upper limit of 2e-09.
 
 ## Adding fading to the channel emulator
+Added a fading model to the channel emulator, its 2 classes, which for parameters K and rho, and the attenuation factor calculated from the path loss.
+The fading model is based on the Rician distribution, which is commonly used to model fading in satellite communication links. 
+The fading model is implemented as a custom GNU Radio block that can be easily integrated into the channel emulator flowgraph. 
+
+The less K we have the more fading we have, and the less rho we have the more fading we have, and the more attenuation we have the more fading we have.
+For now rho is set to 0.999 to have a very slow fading, and K is set to 10 to have a moderate fading, and the attenuation factor is calculated from the path loss.
+
+## Parameters
+
+- `--gnb-yaml <path>`: gNB YAML file used by `ntn_physics` to read satellite ECEF position.
+- `--ue-ini <path>`: UE INI file used by `ntn_physics` to read UE position, NR band, and optional `rf.srate`.
+- `--samp-rate <Hz>`: sample rate used for delay-to-samples and Doppler normalization (`doppler_hz / samp_rate`).
+- `--channel-delay-us <us>`: manual propagation delay in microseconds. Converted to delay block samples.
+- `--path-loss-dl-db <dB>`: manual downlink path loss. Converted to linear attenuation and applied in fading block.
+- `--path-loss-ul-db <dB>`: manual uplink path loss. Converted to linear attenuation and applied in fading block.
+- `--doppler-hz <Hz>`: Doppler frequency shift. Applied by GNU Radio `channel_model` as normalized offset.
+- `--noise-amp <value>`: AWGN amplitude in GNU Radio `channel_model`.
+
+Auto mode behavior:
+- If both `--gnb-yaml` and `--ue-ini` are provided and parsed successfully, auto-calculated values override manual delay/path loss/sample-rate.
+
+Current fixed fading settings in code:
+- `rho = 0.95` (temporal correlation)
+- `K = 10 dB` (Rician K-factor)
+
 ## Notes
 For now it works with delay and noise , but adding path loss in GEO doesnt work.
 

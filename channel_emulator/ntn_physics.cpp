@@ -2,8 +2,11 @@
 #include <yaml-cpp/yaml.h>
 #include <boost/property_tree/ptree.hpp>
 #include <boost/property_tree/ini_parser.hpp>
+#include <algorithm>
 #include <cmath>
+#include <complex>
 #include <iostream>
+#include <random>
 
 // Internal structure just for math
 struct vec3 { double x, y, z; };
@@ -107,4 +110,89 @@ NtnConfig calculate_ntn_parameters(const std::string& gnb_yaml_file, const std::
     }
 
     return result;
+}
+
+std::complex<double> RicianFadingModel::generate_complex_gaussian()
+{
+    return std::complex<double>(gaussian_dist(gen) / std::sqrt(2.0),
+                                gaussian_dist(gen) / std::sqrt(2.0));
+}
+
+RicianFadingModel::RicianFadingModel(double correlation_coef, double k_factor_db) :
+  rho(correlation_coef),
+  K_linear(std::pow(10.0, k_factor_db / 10.0)),
+  h_sc_prev(0.0, 0.0),
+  gen(std::random_device{}()),
+  gaussian_dist(0.0, 1.0)
+{
+    if (rho < -1.0 || rho > 1.0) {
+        std::cerr << "[RicianFadingModel] Warning: rho=" << rho
+                  << " is outside [-1, 1]. Clamping to keep the process stable." << std::endl;
+        rho = std::max(-1.0, std::min(1.0, rho));
+    }
+    if (K_linear < 0.0) {
+        std::cerr << "[RicianFadingModel] Warning: invalid K-factor computed. Forcing K=0." << std::endl;
+        K_linear = 0.0;
+    }
+
+    h_sc_prev = generate_complex_gaussian();
+
+    std::cerr << "[RicianFadingModel] Initialized with rho=" << rho
+              << ", K_linear=" << K_linear << std::endl;
+}
+
+std::complex<double> RicianFadingModel::get_next_tap()
+{
+    const std::complex<double> w_k = generate_complex_gaussian();
+    const std::complex<double> h_sc_next = (rho * h_sc_prev) + (std::sqrt(1.0 - rho * rho) * w_k);
+    h_sc_prev = h_sc_next;
+
+    const double los_mag = std::sqrt(K_linear / (K_linear + 1.0));
+    const double sc_mag = std::sqrt(1.0 / (K_linear + 1.0));
+    return los_mag + (sc_mag * h_sc_next);
+}
+
+RicianFadingGRBlock::sptr RicianFadingGRBlock::make(double rho, double k_factor_db, float attenuation)
+{
+    return std::make_shared<RicianFadingGRBlock>(rho, k_factor_db, attenuation);
+}
+
+RicianFadingGRBlock::RicianFadingGRBlock(double rho, double k_factor_db, float attenuation) :
+  gr::sync_block("RicianFadingGRBlock",
+                 gr::io_signature::make(1, 1, sizeof(std::complex<float>)),
+                 gr::io_signature::make(1, 1, sizeof(std::complex<float>))),
+  fading_model(rho, k_factor_db),
+  linear_attenuation(attenuation)
+{
+        std::cerr << "[RicianFadingGRBlock] Created with attenuation=" << linear_attenuation
+                            << ", rho=" << rho << ", K_dB=" << k_factor_db << std::endl;
+}
+
+int RicianFadingGRBlock::work(int noutput_items,
+                              gr_vector_const_void_star& input_items,
+                              gr_vector_void_star& output_items)
+{
+    const auto* in = static_cast<const std::complex<float>*>(input_items[0]);
+    auto* out = static_cast<std::complex<float>*>(output_items[0]);
+
+    // 1. Generate ONE fading tap for this entire block of time
+    const std::complex<double> raw_tap = fading_model.get_next_tap();
+    const std::complex<double> scaled_tap = raw_tap * static_cast<double>(linear_attenuation);
+    const std::complex<float> final_tap(static_cast<float>(scaled_tap.real()), 
+                                        static_cast<float>(scaled_tap.imag()));
+
+    // Print one tap snapshot once per block instance so users can verify runtime behavior.
+    static bool printed_once = false;
+    if (!printed_once) {
+        std::cerr << "[RicianFadingGRBlock] First tap=" << final_tap
+                  << ", noutput_items=" << noutput_items << std::endl;
+        printed_once = true;
+    }
+
+    // 2. Apply that single tap to all samples in the block
+    for (int i = 0; i < noutput_items; ++i) {
+        out[i] = in[i] * final_tap;
+    }
+
+    return noutput_items;
 }

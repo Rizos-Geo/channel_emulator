@@ -114,11 +114,14 @@ int main(int argc, char **argv) {
     auto blocks_throttle_0   = gr::blocks::throttle::make(itemsize, samp_rate, true);
     auto blocks_throttle_0_0 = gr::blocks::throttle::make(itemsize, samp_rate, true);
     
-    // Physics Blocks
-    // Path 0 models the downlink, path 0_0 models the uplink.
-    auto channel_model_0   = gr::channels::channel_model::make(noise_ampl, norm_doppler, 1.0, taps_dl);
-    auto channel_model_0_0 = gr::channels::channel_model::make(noise_ampl, norm_doppler, 1.0, taps_ul);
-    
+    // Initialize our custom fading blocks from the physics module
+    auto fading_block_dl = RicianFadingGRBlock::make(0.95, 10.0, linear_attenuation_dl);
+    auto fading_block_ul = RicianFadingGRBlock::make(0.95, 10.0, linear_attenuation_ul);
+
+    // Native GR channel model handles just the Doppler/AWGN now
+    std::vector<std::complex<float>> taps_flat = { std::complex<float>(1.0f, 0.0f) };
+    auto channel_model_0   = gr::channels::channel_model::make(noise_ampl, norm_doppler, 1.0, taps_flat);
+    auto channel_model_0_0 = gr::channels::channel_model::make(noise_ampl, norm_doppler, 1.0, taps_flat);
     // Delays
     auto blocks_delay_0   = gr::blocks::delay::make(itemsize, channel_delay_samples);
     auto blocks_delay_0_0 = gr::blocks::delay::make(itemsize, channel_delay_samples);
@@ -133,13 +136,15 @@ int main(int argc, char **argv) {
     // Path 0: Source -> Throttle -> Channel Physics -> Delay -> Sink
     tb->connect(zeromq_req_source_0, 0, blocks_throttle_0, 0);
     tb->connect(blocks_throttle_0,   0, channel_model_0,   0);
-    tb->connect(channel_model_0,     0, blocks_delay_0,    0);
+    tb->connect(channel_model_0,     0, fading_block_dl,   0);
+    tb->connect(fading_block_dl,     0, blocks_delay_0,    0);
     tb->connect(blocks_delay_0,      0, zeromq_rep_sink_0, 0);
 
     // Path 0_0
     tb->connect(zeromq_req_source_0_0, 0, blocks_throttle_0_0, 0);
     tb->connect(blocks_throttle_0_0,   0, channel_model_0_0,   0);
-    tb->connect(channel_model_0_0,     0, blocks_delay_0_0,    0);
+    tb->connect(channel_model_0_0,     0, fading_block_ul,   0);
+    tb->connect(fading_block_ul,       0, blocks_delay_0_0,    0);
     tb->connect(blocks_delay_0_0,      0, zeromq_rep_sink_0_0, 0);
     // ==================================================
     // Setup Signal Handlers & Run

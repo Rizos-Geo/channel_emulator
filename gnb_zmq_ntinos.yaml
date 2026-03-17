@@ -16,8 +16,8 @@ ru_sdr:
   device_args: tx_port=tcp://127.0.0.1:2000,rx_port=tcp://127.0.0.1:2001,base_srate=5.76e6 # Optionally pass arguments to the selected RF driver.
   #device_args: tx_port=tcp://127.0.0.1:2000,rx_port=tcp://127.0.0.1:2001,base_srate=5.76e6 # Optionally pass arguments to the selected RF driver.
   srate: 5.76                  # RF sample rate might need to be adjusted according to selected bandwidth.
-  tx_gain: 60                       # Transmit gain of the RF might need to adjusted to the given situation.
-  rx_gain: 50                       # Receive gain of the RF might need to adjusted to the given situation.
+  tx_gain: 140                       # Transmit gain of the RF might need to adjusted to the given situation.
+  rx_gain: 150                       # Receive gain of the RF might need to adjusted to the given situation.
 
 cell_cfg:
   dl_arfcn: 308400                  # ARFCN of the downlink carrier (center frequency).
