@@ -1,0 +1,83 @@
+# This file contains the configuration for the geo_ntn scenario
+ntn:
+  cell_specific_koffset: 239 #240 # sets the maximum possible channel delay
+  ntn_ul_sync_validity_dur: 120
+  enable_sib19_refresh: false
+  sib19_refresh_period_ms: 160
+  epoch_time:
+    sfn: 0
+    subframe_number: 0
+  # ta_info: 
+  #   ta_common: 0 # this expects value in microseconds
+  #   ta_common_drift: 0
+  #   ta_common_drift_variant: 0
+  # gateway_location: # geodetic coordinates of the ground gateway (degrees/meters)
+  #   latitude:   -53.0
+  #   longitude:  147.0
+  #   altitude:     2000  # m
+  ephemeris_info_ecef:
+  # Orbit Category: LEO (Alt: 700 km)
+    pos_x: -28066497    # m (integer)
+    pos_y: 31464945     # m
+    pos_z: -208237      # m 
+
+  satellite_switch_info:
+    t_ServiceStart_r18: 0
+    ssb_TimeOffset_r18: 0
+    ntn18:
+      cell_specific_koffset: 0 # sets the maximum possible channel delay
+      ntn_ul_sync_validity_dur: 120
+      epoch_time:
+        sfn: 0
+        subframe_number: 0
+      ta_info: 
+        ta_common: 0
+      ephemeris_info_ecef: # ecef ephemeris information for the satellite // These ephemeris parameters are all scaled in accordance with NIMA TR 8350.2.
+        pos_x: 20922195
+        pos_y: 1967783
+        pos_z: 19770302
+        vel_x: 0
+        vel_y: 0
+        vel_z: 0
+  covEnch_info:
+    numberOfMsg4HARQ_ACK_Repetitions_r18: 0000
+    rsrp_ThresholdMsg4HARQ_ACK_r18: 1
+# SIB25 TN Info configuration (separate from NTN)
+tn_info_list:
+  - tn_area_id: 1
+    tn_distance_radius: 100
+    reference_location: "40741A0080E32400"
+  - tn_area_id: 2
+    tn_distance_radius: 200
+    reference_location: "40741A0080E32401"
+cell_cfg:
+  sib: # system information block 19 scheduling, SIB19 is the NTN information block
+    t300: 2000                      # Extend the RRC Connection Establishment timer in ms.
+    t301: 2000                      # Extend the RRC Connection Re-establishment timer in ms.
+    t311: 3000                      # Extend the RRC Connection Re-establishment procedure timer in ms.
+    t319: 2000                      # Extend the RRC Connection Resume timer in ms.
+    si_window_length: 160
+    si_sched_info:
+      - si_period: 16
+        si_window_position: 1
+        sib_mapping: 19
+  # pucch: # increases the scheduling period of PUCCH to allow for the larger channel delay
+  #   sr_period_ms: 80
+  # csi:
+  #   csi_rs_period: 80
+  # pdsch: # disables HARQ processing
+  #   nof_harqs: 16                   # Sets the number of Downlink HARQ processes
+  #   max_nof_harq_retxs: 0
+  # prach:
+  #   max_msg3_harq_retx: 0
+  sched_expert_cfg:
+    ta_sched_cfg:
+      ta_cmd_offset_threshold: 1
+      ta_measurement_slot_period: 10
+      ta_measurement_slot_prohibit_period: 50
+      ta_target: 0
+
+cu_cp:
+  request_pdu_session_timeout: 10
+  rrc: # sets the RRC timeout to 12.8 seconds to allow for the larger channel delay
+    rrc_procedure_timeout_ms: 12800
